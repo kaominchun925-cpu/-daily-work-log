@@ -48,7 +48,12 @@
     <textarea id="item" placeholder="請輸入事項內容"></textarea>
 
     <label>進度</label>
-    <select id="progress"></select>
+    <select id="progress" onchange="onProgressChange()"></select>
+
+    <div id="doneDateBox" style="display:none;">
+      <label>完成日期</label>
+      <input type="date" id="doneDate">
+    </div>
 
     <label>交辦人員 / 配合人員</label>
     <input type="text" id="people">
@@ -66,7 +71,7 @@
   const API_URL = 'https://script.google.com/macros/s/AKfycbxLY4FPSAVIE9Dt9ZK997rT2OSAjHtXnLFPm1u1XBQcfZI6jeozaBEE6w76wYH3vuj4yw/exec';
   // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
 
-  let pw = '', selectedType = '';
+  let pw = '', selectedType = '', doneDateManuallyEdited = false;
 
   function store(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -88,6 +93,38 @@
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+
+  // 進度切換為「完成」時，直接將「輸入日期」複製到「完成日期」
+  function onProgressChange() {
+    const prog = document.getElementById('progress').value;
+    const box = document.getElementById('doneDateBox');
+    const doneInp = document.getElementById('doneDate');
+    const inDateVal = document.getElementById('date').value || today();
+
+    if (prog === '完成') {
+      box.style.display = 'block';
+      doneInp.value = inDateVal;
+      doneDateManuallyEdited = false;
+    } else {
+      box.style.display = 'none';
+      doneInp.value = '';
+      doneDateManuallyEdited = false;
+    }
+  }
+
+  // 監聽完成日期是否被使用者手動修改
+  document.getElementById('doneDate').addEventListener('input', () => {
+    doneDateManuallyEdited = true;
+  });
+
+  // 當「輸入日期」變動且目前為「完成」、尚未手動改過完成日期時，同步更新完成日期
+  document.getElementById('date').addEventListener('change', () => {
+    const prog = document.getElementById('progress').value;
+    const doneInp = document.getElementById('doneDate');
+    if (prog === '完成' && !doneDateManuallyEdited) {
+      doneInp.value = document.getElementById('date').value || today();
+    }
+  });
 
   function renderChips(types) {
     const box = document.getElementById('chips');
@@ -112,6 +149,7 @@
     renderChips(o.types);
     document.getElementById('progress').innerHTML = o.progress.map(v => `<option>${v}</option>`).join('');
     document.getElementById('date').value = today();
+    onProgressChange();
     document.getElementById('login').style.display = 'none';
     document.getElementById('app').style.display = 'block';
   }
@@ -150,6 +188,7 @@
   async function submitForm() {
     const data = {
       date: document.getElementById('date').value,
+      doneDate: document.getElementById('doneDate').value,
       type: selectedType,
       item: document.getElementById('item').value.trim(),
       progress: document.getElementById('progress').value,
@@ -170,6 +209,7 @@
       document.getElementById('date').value = today();
       selectedType = '';
       document.querySelectorAll('.chip').forEach(x => x.classList.remove('sel'));
+      onProgressChange();
     } catch (e) {
       msg.innerText = '❌ 失敗：' + e.message;
     } finally {
